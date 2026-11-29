@@ -179,7 +179,7 @@ mod head_tests {
         );
         assert!(
             canonical_element(&head).contains(
-                r#"href="https://bulle-crealine.onrender.com/services/aperos-creatifs""#
+                r#"href="https://bulle-crealine.fr/services/aperos-creatifs""#
             ),
             "the canonical points elsewhere: {head}"
         );
@@ -204,7 +204,7 @@ mod head_tests {
     fn the_canonical_and_the_shared_address_are_the_same_absolute_one() {
         let head = head_of_a_page(false);
 
-        let canonical = "https://bulle-crealine.onrender.com/services/aperos-creatifs";
+        let canonical = "https://bulle-crealine.fr/services/aperos-creatifs";
 
         assert!(
             canonical_element(&head).contains(&format!(r#"href="{canonical}""#)),

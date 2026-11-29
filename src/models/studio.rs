@@ -88,9 +88,8 @@ pub const DATA_HOST: Host = Host {
 /// `<head>` the server had just got right. One value both builds read is the only
 /// shape that cannot drift.
 ///
-/// The day a domain of its own is attached, this line is what changes -- the
-/// canonicals, the `og:url` and the sitemap all read it through [`site_url`].
-pub const SITE_ORIGIN: &str = "https://bulle-crealine.onrender.com";
+/// Canonicals, `og:url` and the sitemap all read this through [`site_url`].
+pub const SITE_ORIGIN: &str = "https://bulle-crealine.fr";
 
 /// An absolute URL for a path rooted at the site.
 ///
