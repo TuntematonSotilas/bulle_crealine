@@ -180,7 +180,10 @@ pub struct SessionView {
     /// is gone. Resolved here rather than rebuilt from `theme_id` by the page,
     /// which has no way to know the stamp.
     pub photo_url: String,
+    /// Price before any discount, in euros.
     pub price: f64,
+    /// Discount applied to [`Self::price`], in percent; 0 means none.
+    pub promo_percent: u32,
     /// How many people the session can take in total.
     pub max_persons: u32,
     /// How many people are already booked, summed over every booking.
@@ -273,14 +276,67 @@ impl SessionView {
         }
     }
 
-    /// Price with its unit, as shown to visitors.
+    /// Whether a discount applies to this session.
+    pub fn has_promo(&self) -> bool {
+        self.promo_percent > 0
+    }
+
+    /// What one person pays, discount included, in cents.
+    ///
+    /// Worked out in whole cents so that 65 € at 15 % lands on 55.25 € rather
+    /// than on whatever a float multiplication leaves behind.
+    pub fn final_price_cents(&self) -> i64 {
+        discounted_cents(self.price, self.promo_percent)
+    }
+
+    /// What one person pays, discount included, in euros.
+    pub fn final_price(&self) -> f64 {
+        self.final_price_cents() as f64 / 100.0
+    }
+
+    /// The price actually charged, with its unit, as shown to visitors.
     pub fn price_label(&self) -> String {
-        // Drop the decimals on whole prices: "65 €" reads better than "65.00 €".
-        if self.price.fract() == 0.0 {
-            format!("{} €", self.price as i64)
+        euros(self.final_price())
+    }
+
+    /// The price before the discount, which is what gets struck through.
+    pub fn original_price_label(&self) -> String {
+        euros(self.price)
+    }
+
+    /// The discount as a chip shows it, e.g. "−20 %", or empty when there is none.
+    pub fn promo_label(&self) -> String {
+        if self.has_promo() {
+            // A true minus sign, and a no-break space so "%" never wraps alone.
+            format!("\u{2212}{}\u{a0}%", self.promo_percent)
         } else {
-            format!("{:.2} €", self.price)
+            String::new()
         }
+    }
+}
+
+/// Largest discount a session may carry. Not 100: a free session is not a
+/// promotion, and online payment cannot charge nothing.
+pub const MAX_PROMO_PERCENT: u32 = 99;
+
+/// `price` less `percent` %, rounded to the nearest cent.
+///
+/// Shared with the admin form, which previews the result as the admin types.
+pub fn discounted_cents(price: f64, percent: u32) -> i64 {
+    let cents = (price * 100.0).round() as i64;
+    let percent = i64::from(percent.min(100));
+
+    // Rounded half up, in integers: (cents × (100 − p) + 50) / 100.
+    (cents * (100 - percent) + 50) / 100
+}
+
+/// An amount with its unit. Whole amounts drop their decimals: "65 €" reads
+/// better than "65.00 €".
+pub fn euros(amount: f64) -> String {
+    if amount.fract() == 0.0 {
+        format!("{} €", amount as i64)
+    } else {
+        format!("{amount:.2} €")
     }
 }
 
@@ -301,6 +357,7 @@ mod tests {
             theme_name: "Sculpture".to_owned(),
             photo_url: "/media/theme/651d1f0a0000000000000001?v=1".to_owned(),
             price: 65.0,
+            promo_percent: 0,
             max_persons,
             booked_persons,
             min_persons: 1,
@@ -364,6 +421,54 @@ mod tests {
         assert!(!in_pairs(8, 6).is_full());
         assert_eq!(in_pairs(8, 6).availability_label(), "2 places restantes");
         assert_eq!(in_pairs(8, 5).availability_label(), "3 places restantes");
+    }
+
+    #[test]
+    fn applies_the_discount_to_the_price_shown() {
+        let mut view = session(8, 0);
+        view.promo_percent = 20;
+
+        assert!(view.has_promo());
+        assert_eq!(view.final_price_cents(), 5200);
+        assert_eq!(view.price_label(), "52 €");
+        assert_eq!(view.original_price_label(), "65 €");
+        assert_eq!(view.promo_label(), "\u{2212}20\u{a0}%");
+    }
+
+    /// 65 € at 15 % is 55.25 €: the cents have to survive, not be rounded away
+    /// or blurred by float arithmetic.
+    #[test]
+    fn rounds_a_discounted_price_to_the_cent() {
+        let mut view = session(8, 0);
+        view.promo_percent = 15;
+
+        assert_eq!(view.final_price_cents(), 5525);
+        assert_eq!(view.price_label(), "55.25 €");
+    }
+
+    #[test]
+    fn rounds_half_a_cent_up() {
+        // 0.10 € at 25 % is 7.5 cents.
+        assert_eq!(discounted_cents(0.10, 25), 8);
+    }
+
+    #[test]
+    fn no_discount_leaves_the_price_alone() {
+        let view = session(8, 0);
+
+        assert!(!view.has_promo());
+        assert_eq!(view.price_label(), view.original_price_label());
+        assert_eq!(view.promo_label(), "");
+    }
+
+    #[test]
+    fn a_free_session_stays_free() {
+        let mut view = session(8, 0);
+        view.price = 0.0;
+        view.promo_percent = 30;
+
+        assert_eq!(view.final_price_cents(), 0);
+        assert_eq!(view.price_label(), "0 €");
     }
 
     #[test]

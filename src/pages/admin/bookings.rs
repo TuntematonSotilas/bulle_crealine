@@ -407,8 +407,9 @@ fn ClientCell(booking: BookingView) -> impl IntoView {
     view! {
         <TableCell class="align-top">
             <div class="font-medium">{booking.name.clone()}</div>
-            // Skipped when absent: the address is optional now, and a mailto:
-            // pointing at nothing would still look like a link.
+            // Skipped when absent: bookings taken while the address was optional
+            // may have none, and a mailto: pointing at nothing would still look
+            // like a link.
             {(!booking.email.is_empty())
                 .then(|| {
                     let email = booking.email.clone();
@@ -431,6 +432,13 @@ fn ClientCell(booking: BookingView) -> impl IntoView {
                     {booking.phone.clone()}
                 </a>
             </div>
+            {booking
+                .newsletter
+                .then(|| {
+                    view! {
+                        <div class="text-xs text-muted-foreground">"Accepte la newsletter"</div>
+                    }
+                })}
         </TableCell>
     }
 }
@@ -465,6 +473,7 @@ mod tests {
             comment: "Je viens avec ma fille.".to_owned(),
             admin_comment: "Rappeler la veille".to_owned(),
             created_label: "12/03 à 09:14".to_owned(),
+            newsletter: false,
             is_deleted: false,
             deletion_comment: String::new(),
         }

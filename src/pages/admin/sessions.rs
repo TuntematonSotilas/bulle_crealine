@@ -14,11 +14,12 @@ use crate::components::ui::card::{Card, CardContent, CardDescription, CardHeader
 use crate::components::ui::date_picker::DateTimeField;
 use crate::components::ui::label::Label;
 use crate::components::ui::number_field::NumberField;
+use crate::components::ui::price_tag::PriceTag;
 use crate::components::ui::select::{
     Select, SelectContent, SelectGroup, SelectOption, SelectTrigger, SelectValue,
 };
 use crate::components::ui::table::*;
-use crate::models::SessionView;
+use crate::models::{MAX_PROMO_PERCENT, SessionView, discounted_cents, euros};
 use crate::pages::admin::AdminShell;
 use crate::pages::admin::row_key;
 
@@ -241,7 +242,7 @@ fn SessionRow(session: SessionView, editing: RwSignal<Editing>) -> impl IntoView
     let date_label = session.date_label.clone();
     let service_label = session.service_label.clone();
     let theme = session.theme_name.clone();
-    let price_label = session.price_label();
+    let (price, promo_percent) = (session.price, session.promo_percent);
     let capacity = format!("{} / {}", session.booked_persons, session.max_persons);
 
     view! {
@@ -249,7 +250,9 @@ fn SessionRow(session: SessionView, editing: RwSignal<Editing>) -> impl IntoView
             <TableCell class="font-medium">{date_label}</TableCell>
             <TableCell>{service_label}</TableCell>
             <TableCell>{theme}</TableCell>
-            <TableCell class="whitespace-nowrap">{price_label}</TableCell>
+            <TableCell class="whitespace-nowrap">
+                <PriceTag price=price promo_percent=promo_percent/>
+            </TableCell>
             <TableCell class="whitespace-nowrap">{capacity}</TableCell>
             <TableCell>
                 <div class="flex gap-2 justify-end">
@@ -296,6 +299,32 @@ fn SessionForm(
     let selected_theme = existing
         .as_ref()
         .map(|session| (session.theme_id.clone(), session.theme_name.clone()));
+
+    let initial_price = session.as_ref().map(|s| s.price).unwrap_or(0.0);
+    let initial_promo = session.as_ref().map(|s| s.promo_percent).unwrap_or(0);
+
+    // What visitors will pay, recomputed from the two fields as the admin edits
+    // them. Read off the inputs rather than mirrored in signals: the browser owns
+    // their values, which is what plain form submission expects.
+    let preview = RwSignal::new(euros(
+        discounted_cents(initial_price, initial_promo) as f64 / 100.0,
+    ));
+    let refresh_preview = move || {
+        use wasm_bindgen::JsCast;
+
+        let read = |id: &str| {
+            document()
+                .get_element_by_id(id)
+                .and_then(|element| element.dyn_into::<web_sys::HtmlInputElement>().ok())
+                .map(|input| input.value_as_number())
+                .filter(|value| value.is_finite())
+                .unwrap_or(0.0)
+        };
+        let price = read("price").max(0.0);
+        let promo = (read("promo_percent").max(0.0) as u32).min(MAX_PROMO_PERCENT);
+
+        preview.set(euros(discounted_cents(price, promo) as f64 / 100.0));
+    };
 
     // Built inside the view below, not hoisted into a `let`: a `SelectOption` reads
     // the context its `Select` provides, so it has to be created while that provider
@@ -529,16 +558,42 @@ fn SessionForm(
                                 </Transition>
                             </div>
 
-                            <div class="grid gap-3">
-                                <Label r#for="price">"Prix (€)"</Label>
-                                <NumberField
-                                    id="price"
-                                    name="price"
-                                    min=0.0
-                                    step=0.5
-                                    required=true
-                                    value=session.as_ref().map(|s| s.price).unwrap_or(0.0)
-                                />
+                            // One block, so a change to either field -- typed, or
+                            // stepped with the buttons, whose clicks bubble up here --
+                            // refreshes the preview of what visitors will pay.
+                            <div
+                                class="grid gap-6"
+                                on:input=move |_| refresh_preview()
+                                on:click=move |_| refresh_preview()
+                            >
+                                <div class="grid gap-3">
+                                    <Label r#for="price">"Prix (€)"</Label>
+                                    <NumberField
+                                        id="price"
+                                        name="price"
+                                        min=0.0
+                                        step=0.5
+                                        required=true
+                                        value=initial_price
+                                    />
+                                </div>
+
+                                <div class="grid gap-3">
+                                    <Label r#for="promo_percent">"Promo (%)"</Label>
+                                    <NumberField
+                                        id="promo_percent"
+                                        name="promo_percent"
+                                        min=0.0
+                                        max=f64::from(MAX_PROMO_PERCENT)
+                                        step=1.0
+                                        value=f64::from(initial_promo)
+                                    />
+                                    <p class="text-xs text-muted-foreground">
+                                        "0 = pas de promo. Prix affiché aux visiteurs : "
+                                        <span class="font-medium text-foreground">{move || preview.get()}</span>
+                                        ". Le prix barré doit être un prix réellement pratiqué."
+                                    </p>
+                                </div>
                             </div>
 
                             <div class="grid gap-3">
@@ -745,6 +800,7 @@ mod tests {
             theme_name: "Aquarelle".to_owned(),
             photo_url: String::new(),
             price: 35.0,
+            promo_percent: 0,
             max_persons: 8,
             booked_persons: 2,
             min_persons: 1,
@@ -841,8 +897,10 @@ mod tests {
         });
 
         assert!(html.contains("Nouvelle séance"), "the title should say so: {html}");
+        assert!(html.contains("Promo (%)"), "the discount field is unlabelled: {html}");
+        assert!(html.contains("pas de promo"), "nor is 0 explained: {html}");
 
-        for field in ["date", "price", "max_persons"] {
+        for field in ["date", "price", "promo_percent", "max_persons"] {
             assert!(
                 html.contains(&format!(r#"name="{field}""#)),
                 "{field} is not posted: {html}"

@@ -123,6 +123,9 @@ pub async fn save_session(
     date: String,
     theme_id: String,
     price: f64,
+    // Optional so a form without the field, or an older page still open, saves
+    // the session without a discount rather than failing.
+    #[server(default)] promo_percent: u32,
     max_persons: u32,
 ) -> Result<(), ServerFnError> {
     use crate::api::log_failure;
@@ -159,6 +162,13 @@ pub async fn save_session(
     if !price.is_finite() || price < 0.0 {
         return Err(ServerFnError::new("Ce prix n'est pas valide."));
     }
+    // 100 % would make the session free, which online payment cannot charge.
+    if promo_percent > crate::models::MAX_PROMO_PERCENT {
+        return Err(ServerFnError::new(format!(
+            "La promo doit être comprise entre 0 et {} %.",
+            crate::models::MAX_PROMO_PERCENT
+        )));
+    }
     if max_persons == 0 {
         return Err(ServerFnError::new(
             "Une séance doit accepter au moins une personne.",
@@ -180,6 +190,7 @@ pub async fn save_session(
         date,
         theme_id,
         price,
+        promo_percent,
         max_persons,
     };
 

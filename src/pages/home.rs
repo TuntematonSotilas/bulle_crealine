@@ -241,6 +241,7 @@ mod tests {
                     theme_name: format!("Thème {rank}"),
                     photo_url: format!("/media/theme/651d1f0a0000000000000{rank:03}"),
                     price: 65.0,
+                    promo_percent: 0,
                     max_persons: 8,
                     booked_persons: 0,
                     min_persons: 1,

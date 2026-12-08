@@ -16,6 +16,8 @@ pub async fn create_booking(
     phone: String,
     persons: u32,
     comment: String,
+    // An unticked box posts nothing at all, so the field has to be optional.
+    #[server(default)] newsletter: bool,
 ) -> Result<String, ServerFnError> {
     use bson::DateTime;
 
@@ -31,6 +33,7 @@ pub async fn create_booking(
         phone,
         persons,
         comment,
+        newsletter,
     }
     .normalized();
 
@@ -84,6 +87,7 @@ pub async fn create_booking(
         }));
     }
 
+    let now = DateTime::now();
     let document = BookingDoc {
         id: None,
         session_id,
@@ -95,7 +99,9 @@ pub async fn create_booking(
         persons: request.persons,
         comment: request.comment,
         admin_comment: String::new(),
-        created_at: DateTime::now(),
+        newsletter_consent: request.newsletter,
+        newsletter_consent_at: request.newsletter.then_some(now),
+        created_at: now,
         is_deleted: false,
         deletion_comment: String::new(),
     };
@@ -187,6 +193,7 @@ pub async fn all_bookings() -> Result<Vec<BookingView>, ServerFnError> {
                 persons: booking.persons,
                 comment: booking.comment,
                 admin_comment: booking.admin_comment,
+                newsletter: booking.newsletter_consent,
                 created_label: datetime::to_short_label(booking.created_at),
                 is_deleted: booking.is_deleted,
                 deletion_comment: booking.deletion_comment,

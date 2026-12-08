@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* `dark:` utilities follow the `.dark` class the toggle sets, not the system
+   setting: Tailwind's default is the `prefers-color-scheme` media query, which
+   would darken parts of the page for a visitor who never asked for it. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Palette sampled from design/maquette-qui-suis-je.png.
    All hues sit between 162 and 222: one teal-to-green family.
    Button fills and text tokens are lightened/darkened only along L so that
@@ -56,6 +61,12 @@
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(1 0 0);
 
+  /* Coral for discount chips: the one warm hue, so a promotion stands out from
+     the blue-green palette without reading as an error. Darkened from #E0684F
+     until white text clears 4.5:1. */
+  --promo: oklch(0.57 0.15 35); /* #BF4F34, white label: 4.78:1 */
+  --promo-foreground: oklch(1 0 0);
+
   --shadow: 0 1rem 2.5rem oklch(0.548 0.079 212.5 / 0.1);
 }
 
@@ -105,6 +116,9 @@
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.205 0.018 219.6);
 
+  --promo: oklch(0.7 0.14 35); /* #E77B60, dark label: 6.32:1 */
+  --promo-foreground: oklch(0.205 0.018 219.6);
+
   --shadow: 0 1rem 2.5rem oklch(0.09 0.02 219.6 / 0.55);
 }
 
@@ -139,6 +153,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-promo: var(--promo);
+  --color-promo-foreground: var(--promo-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -164,5 +180,46 @@
 
   dialog {
     margin: auto;
+  }
+}
+
+/* A streak of light crossing the discount chips every few seconds: enough to
+   catch the eye, too brief to nag. Skipped entirely for visitors who asked their
+   system for less motion. The chip clips the streak, hence `overflow: hidden`. */
+@utility promo-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      110deg,
+      transparent 30%,
+      oklch(1 0 0 / 0.45) 50%,
+      transparent 70%
+    );
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &::after {
+      animation: promo-shine 3.5s ease-in-out 1s infinite;
+    }
+  }
+}
+
+@keyframes promo-shine {
+  0% {
+    transform: translateX(-120%);
+  }
+  /* The sweep takes the first quarter; the rest is a pause. */
+  25%,
+  100% {
+    transform: translateX(120%);
   }
 }

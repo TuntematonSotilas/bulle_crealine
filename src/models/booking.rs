@@ -16,6 +16,9 @@ pub struct BookingRequest {
     pub persons: u32,
     /// Free-text note from the visitor; may be empty.
     pub comment: String,
+    /// Whether the visitor ticked the box agreeing to receive the newsletter.
+    /// Unticked by default: consent has to be an act, never a default.
+    pub newsletter: bool,
 }
 
 /// Why a booking form was turned down.
@@ -23,7 +26,9 @@ pub struct BookingRequest {
 pub enum BookingProblem {
     NoSession,
     MissingName,
-    /// Only ever raised for a non-empty address: giving none is allowed.
+    /// No address at all. Every booking needs one: it is where the visitor hears
+    /// back, and where a payment receipt goes.
+    MissingEmail,
     MalformedEmail,
     MissingPhone,
     /// Raised by [`is_french_phone`]: the number does not carry the digits of a
@@ -40,6 +45,7 @@ impl BookingProblem {
         match self {
             Self::NoSession => "Choisissez une séance.",
             Self::MissingName => "Indiquez votre nom.",
+            Self::MissingEmail => "Indiquez votre adresse e-mail.",
             Self::MalformedEmail => "Cette adresse e-mail semble incorrecte.",
             Self::MissingPhone => "Indiquez votre numéro de téléphone.",
             Self::MalformedPhone => {
@@ -62,6 +68,7 @@ impl BookingRequest {
             phone: self.phone.trim().to_owned(),
             persons: self.persons,
             comment: self.comment.trim().to_owned(),
+            newsletter: self.newsletter,
         }
     }
 
@@ -76,10 +83,12 @@ impl BookingRequest {
         if self.name.is_empty() {
             return Err(BookingProblem::MissingName);
         }
-        // The address is optional: the phone number is what we reach people on,
-        // and what tells two bookings apart. Its shape is still checked, but only
-        // once one was actually given.
-        if !self.email.is_empty() && !looks_like_an_email(&self.email) {
+        // The address is required; the phone number still tells two bookings
+        // apart, which is the unique index's business, not this check's.
+        if self.email.is_empty() {
+            return Err(BookingProblem::MissingEmail);
+        }
+        if !looks_like_an_email(&self.email) {
             return Err(BookingProblem::MalformedEmail);
         }
         if self.phone.is_empty() {
@@ -182,6 +191,8 @@ pub struct BookingView {
     pub admin_comment: String,
     /// When the booking came in, already formatted.
     pub created_label: String,
+    /// Whether the visitor agreed to receive the newsletter at this address.
+    pub newsletter: bool,
     /// Whether the admin removed this booking; decides which of the two admin
     /// tables it lands in.
     pub is_deleted: bool,
@@ -210,6 +221,7 @@ mod tests {
             phone: "06 12 34 56 78".to_owned(),
             persons: 2,
             comment: String::new(),
+            newsletter: false,
         }
     }
 
@@ -233,6 +245,7 @@ mod tests {
         let cases = [
             ("session", BookingRequest { session_id: String::new(), ..request() }, BookingProblem::NoSession),
             ("name", BookingRequest { name: String::new(), ..request() }, BookingProblem::MissingName),
+            ("email", BookingRequest { email: String::new(), ..request() }, BookingProblem::MissingEmail),
             ("phone", BookingRequest { phone: String::new(), ..request() }, BookingProblem::MissingPhone),
         ];
 
@@ -241,32 +254,15 @@ mod tests {
         }
     }
 
-    /// The phone number carries the requirement the address used to.
+    /// Whitespace is not an address: normalization has to turn it into the empty
+    /// case, so the visitor is told it is missing rather than malformed.
     #[test]
-    fn accepts_a_booking_without_an_email() {
-        let form = BookingRequest { email: String::new(), ..request() };
-
-        assert_eq!(form.validate(), Ok(()));
-    }
-
-    /// Optional is not unchecked: a typed address still has to look like one, or
-    /// it would be stored unusable.
-    #[test]
-    fn still_rejects_a_malformed_email_when_one_is_given() {
-        let form = BookingRequest { email: "not-an-address".to_owned(), ..request() };
-
-        assert_eq!(form.validate(), Err(BookingProblem::MalformedEmail));
-    }
-
-    /// Whitespace is not an address: normalization has to turn it into the empty,
-    /// accepted case rather than leave it to trip the shape check.
-    #[test]
-    fn a_blank_email_normalizes_to_no_email() {
+    fn a_blank_email_is_reported_as_missing() {
         let form = BookingRequest { email: "   ".to_owned(), ..request() };
         let clean = form.normalized();
 
         assert_eq!(clean.email, "");
-        assert_eq!(clean.validate(), Ok(()));
+        assert_eq!(clean.validate(), Err(BookingProblem::MissingEmail));
     }
 
     /// One number spelled several ways has to reach one key, or the unique index
@@ -386,6 +382,7 @@ mod tests {
             phone: " 06 12 34 56 78 ".to_owned(),
             persons: 2,
             comment: "  myComment  ".to_owned(),
+            newsletter: true,
         };
 
         let clean = messy.normalized();
@@ -395,6 +392,7 @@ mod tests {
         assert_eq!(clean.email, "alice@example.com");
         assert_eq!(clean.phone, "06 12 34 56 78");
         assert_eq!(clean.comment, "myComment");
+        assert!(clean.newsletter, "normalization must keep the consent as given");
     }
 
     /// A blank field is only whitespace away from an empty one, and the browser
