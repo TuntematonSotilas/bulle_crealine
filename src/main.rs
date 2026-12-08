@@ -105,11 +105,11 @@ async fn main() -> std::io::Result<()> {
                                 <HashedStylesheet options=leptos_options.clone() id="leptos"/>
                                 <MetaTags/>
                                 <script>
-                                    // Set the initial theme mode before the app loads to prevent flashes
+                                    // Set the initial theme mode before the app loads to prevent flashes.
+                                    // Light unless the visitor chose dark with the toggle: the
+                                    // system setting is deliberately ignored.
                                     (function() {
-                                        const stored = localStorage.getItem("darkmode");
-                                        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-                                        const darkMode = stored !== null ? JSON.parse(stored) : prefersDark;
+                                        const darkMode = localStorage.getItem("darkmode") === "true";
                                         if (darkMode) {
                                             document.documentElement.classList.add("dark");
                                         }

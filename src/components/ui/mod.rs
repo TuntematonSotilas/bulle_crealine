@@ -6,6 +6,7 @@ pub mod label;
 pub mod lines;
 pub mod navigation_menu;
 pub mod number_field;
+pub mod price_tag;
 pub mod select;
 pub mod service_icon;
 pub mod table;

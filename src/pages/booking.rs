@@ -14,8 +14,9 @@ use crate::components::ui::card::{Card, CardContent, CardDescription, CardHeader
 use crate::components::ui::input::{Input, InputType};
 use crate::components::ui::label::Label;
 use crate::components::ui::number_field::NumberField;
+use crate::components::ui::price_tag::PriceTag;
 use crate::components::ui::textarea::Textarea;
-use crate::models::{MAX_PERSONS_PER_BOOKING, ServiceView, SessionView};
+use crate::models::{MAX_PERSONS_PER_BOOKING, ServiceView, SessionView, euros};
 
 /// Booking page for one kind of workshop, at `/booking/<slug>`.
 ///
@@ -140,6 +141,9 @@ fn BookingForm(
     };
     let confirmed = move || result.get().and_then(|outcome| outcome.ok());
 
+    // Drives the notice under the button: what it promises depends on the box.
+    let newsletter = RwSignal::new(false);
+
     let bookable = sessions.iter().filter(|session| !session.is_full()).count();
     // Read here because `service` is moved into the confirmation closure below.
     let minimum = service.min_persons;
@@ -169,6 +173,35 @@ fn BookingForm(
     // Held rather than moved: the two arrangements are built on demand, and the
     // visitor can go from one back to the other.
     let sessions = StoredValue::new(sessions);
+
+    // What the total is worked out from. The date is the one shown on its own,
+    // or else the radio ticked in the list; the party size follows the field.
+    let ticked = RwSignal::new(None::<String>);
+    let persons = RwSignal::new(minimum);
+    let total = move || {
+        let id = picked.get().or_else(|| ticked.get())?;
+        let unit_cents = sessions.with_value(|list| {
+            list.iter()
+                .find(|session| session.id == id)
+                .map(SessionView::final_price_cents)
+        })?;
+
+        Some(total_label(unit_cents, persons.get()))
+    };
+    // The stepper's buttons write the field without firing `input`, so clicks are
+    // listened to as well; by the time one bubbles up here the value has moved.
+    let sync_persons = move || {
+        use wasm_bindgen::JsCast;
+
+        let typed = document()
+            .get_element_by_id("persons")
+            .and_then(|element| element.dyn_into::<web_sys::HtmlInputElement>().ok())
+            .map(|input| input.value_as_number())
+            .filter(|value| value.is_finite());
+        if let Some(typed) = typed {
+            persons.set((typed.max(0.0) as u32).min(MAX_PERSONS_PER_BOOKING));
+        }
+    };
 
     let choices = move || match picked.get() {
         Some(id) => {
@@ -229,7 +262,23 @@ fn BookingForm(
 
                 <CardContent>
                     <ActionForm action=booking>
-                        <div class="flex flex-col gap-6">
+                        <div
+                            class="flex flex-col gap-6"
+                            on:input=move |_| sync_persons()
+                            on:click=move |_| sync_persons()
+                            on:change=move |event| {
+                                use wasm_bindgen::JsCast;
+
+                                // A radio of the date list: remember which one.
+                                if let Some(radio) = event
+                                    .target()
+                                    .and_then(|target| target.dyn_into::<web_sys::HtmlInputElement>().ok())
+                                    .filter(|input| input.name() == "session_id")
+                                {
+                                    ticked.set(Some(radio.value()));
+                                }
+                            }
+                        >
 
                             // Above the dates rather than below: the address holds
                             // for every one of them, so it is read before picking.
@@ -256,13 +305,14 @@ fn BookingForm(
                                 </div>
 
                                 <div class="grid gap-3">
-                                    <Label r#for="email">"Adresse e-mail (facultatif)"</Label>
+                                    <Label r#for="email">"Adresse e-mail"</Label>
                                     <Input
                                         r#type=InputType::Email
                                         id="email"
                                         name="email"
                                         placeholder="vous@exemple.fr"
                                         autocomplete="email"
+                                        required=true
                                     />
                                 </div>
 
@@ -302,6 +352,52 @@ fn BookingForm(
                                 />
                             </div>
 
+                            // Unticked by default and apart from the booking itself:
+                            // the newsletter rests on consent (article 6.1.a), which
+                            // has to be given by an act, and declining it must not
+                            // stand in the way of booking.
+                            <div class="flex gap-3 items-start">
+                                <input
+                                    type="checkbox"
+                                    id="newsletter"
+                                    name="newsletter"
+                                    // Posted as `true` because the server function
+                                    // reads a bool, and a box's default value "on"
+                                    // would not parse as one.
+                                    value="true"
+                                    class="mt-0.5 size-4 shrink-0 accent-primary"
+                                    prop:checked=move || newsletter.get()
+                                    on:change=move |event| newsletter.set(event_target_checked(&event))
+                                />
+                                <Label r#for="newsletter" class="font-normal leading-snug">
+                                    "J'autorise l'envoi d'une newsletter sur mon adresse mail"
+                                </Label>
+                            </div>
+
+                            // Polite live region: the amount is announced as the
+                            // party size changes, without interrupting the visitor.
+                            <p
+                                class="p-4 text-sm rounded-lg border bg-surface text-surface-foreground border-border"
+                                aria-live="polite"
+                            >
+                                {move || match total() {
+                                    Some((amount, detail)) => {
+                                        Either::Left(view! {
+                                            "Montant total : "
+                                            <span class="text-base font-semibold">{amount}</span>
+                                            <span class="text-muted-foreground">" ("{detail}")"</span>
+                                        })
+                                    }
+                                    None => {
+                                        Either::Right(view! {
+                                            <span class="text-muted-foreground">
+                                                "Choisissez une date pour connaître le montant total."
+                                            </span>
+                                        })
+                                    }
+                                }}
+                            </p>
+
                             {move || {
                                 error()
                                     .map(|message| {
@@ -318,16 +414,21 @@ fn BookingForm(
                             </Button>
 
                             // Article 13 asks that this be said where the details are
-                            // handed over, not only in a footer. No tick box beside
-                            // it: the legal basis is the contract, so there is nothing
-                            // to consent to -- and a box would suggest one could
-                            // decline and book anyway.
+                            // handed over, not only in a footer. "Uniquement" stops
+                            // being true once the box is ticked, so the sentence
+                            // follows it.
                             <p class="text-xs leading-relaxed text-muted-foreground">
-                                // One line, deliberately: a Rust literal broken across
-                                // two carries the newline and the indentation into the
-                                // markup. The browser folds them away, so only a test
-                                // searching for the sentence would ever notice.
-                                "Vos coordonnées servent uniquement à gérer cette réservation et ne sont transmises à personne. "
+                                // One line each, deliberately: a Rust literal broken
+                                // across two carries the newline and the indentation
+                                // into the markup. The browser folds them away, so
+                                // only a test searching for the sentence would notice.
+                                {move || {
+                                    if newsletter.get() {
+                                        "Vos coordonnées servent à gérer cette réservation et, avec votre accord, à vous envoyer la newsletter, dont vous pourrez vous désinscrire à tout moment. Elles ne sont transmises à personne. "
+                                    } else {
+                                        "Vos coordonnées servent uniquement à gérer cette réservation et ne sont transmises à personne. "
+                                    }
+                                }}
                                 // The policy, not the legal notice: what is being
                                 // asked about here is the data, and that is where it
                                 // is answered since the two pages were split.
@@ -348,6 +449,22 @@ fn BookingForm(
     })
 }
 
+/// The amount due for a party, and how it is reached: `("104 €", "2 personnes × 52 €")`.
+///
+/// Counted in cents, so a discounted price such as 55.25 € multiplies exactly.
+fn total_label(unit_cents: i64, persons: u32) -> (String, String) {
+    let total = unit_cents * i64::from(persons);
+    let people = match persons {
+        1 => "1 personne".to_owned(),
+        count => format!("{count} personnes"),
+    };
+
+    (
+        euros(total as f64 / 100.0),
+        format!("{people} × {}", euros(unit_cents as f64 / 100.0)),
+    )
+}
+
 /// The one date the visitor already picked, and the way back to the others.
 ///
 /// Its id travels in a hidden field: the form posts `session_id` either way, so
@@ -357,9 +474,8 @@ fn ChosenSession(session: SessionView, picked: RwSignal<Option<String>>) -> impl
     // All read before the view takes the fields apart.
     let full = session.is_full();
     let availability = session.availability_label();
-    let price = session.price_label();
 
-    let SessionView { id, date_label, theme_name, .. } = session;
+    let SessionView { id, date_label, theme_name, price, promo_percent, .. } = session;
 
     view! {
         <div class="flex flex-col gap-3">
@@ -368,8 +484,9 @@ fn ChosenSession(session: SessionView, picked: RwSignal<Option<String>>) -> impl
             <div class="flex flex-wrap gap-3 justify-between items-start p-4 rounded-lg border border-primary bg-primary/5">
                 <span class="flex flex-col gap-1">
                     <span class="font-medium">{date_label}</span>
-                    <span class="text-sm text-muted-foreground">
-                        "Thème : "{theme_name}" · "{price}
+                    <span class="flex flex-wrap gap-1 items-center text-sm text-muted-foreground">
+                        "Thème : "{theme_name}" · "
+                        <PriceTag price=price promo_percent=promo_percent/>
                     </span>
                     <span class=if full {
                         "text-sm font-medium text-destructive"
@@ -418,8 +535,9 @@ fn SessionChoices(sessions: Vec<SessionView>) -> impl IntoView {
                     />
                     <span class="flex flex-col gap-1">
                         <span class="font-medium">{session.date_label.clone()}</span>
-                        <span class="text-sm text-muted-foreground">
-                            "Thème : "{session.theme_name.clone()}" · "{session.price_label()}
+                        <span class="flex flex-wrap gap-1 items-center text-sm text-muted-foreground">
+                            "Thème : "{session.theme_name.clone()}" · "
+                            <PriceTag price=session.price promo_percent=session.promo_percent/>
                         </span>
                         <span class=if full {
                             "text-sm font-medium text-destructive"
@@ -527,6 +645,7 @@ mod tests {
             theme_name: "Aquarelle".to_owned(),
             photo_url: "/media/theme/651d1f0a0000000000000002?v=1".to_owned(),
             price: 65.0,
+            promo_percent: 0,
             max_persons: 8,
             booked_persons: 2,
             min_persons: 1,
@@ -560,17 +679,17 @@ mod tests {
             .to_owned()
     }
 
-    /// The phone number replaced the address as the field we insist on, so the two
-    /// have to disagree about being required.
+    /// Both ways of reaching the visitor are mandatory: the phone tells two
+    /// bookings apart, the address is where the visitor hears back.
     #[test]
-    fn the_phone_is_required_and_the_email_is_not() {
+    fn the_phone_and_the_email_are_required() {
         let html = form_html();
 
         let phone = input_with_id(&html, "phone");
         assert!(phone.contains("required"), "the phone should be required: {phone}");
 
         let email = input_with_id(&html, "email");
-        assert!(!email.contains("required"), "the email should be optional: {email}");
+        assert!(email.contains("required"), "the email should be required: {email}");
     }
 
     /// The field has to open on the minimum, not merely refuse less than it: a
@@ -614,6 +733,39 @@ mod tests {
         })
     }
 
+    /// The amount is the unit price times the party, multiplied in cents.
+    #[test]
+    fn the_total_multiplies_the_price_by_the_party() {
+        assert_eq!(
+            total_label(5200, 2),
+            ("104 €".to_owned(), "2 personnes × 52 €".to_owned())
+        );
+        assert_eq!(
+            total_label(5525, 3),
+            ("165.75 €".to_owned(), "3 personnes × 55.25 €".to_owned())
+        );
+        assert_eq!(total_label(6500, 1).1, "1 personne × 65 €");
+    }
+
+    /// A date already chosen gives a total straight away, for the smallest party.
+    #[test]
+    fn a_chosen_date_shows_its_total() {
+        let html = form_with(Some("651d1f0a0000000000000001"));
+
+        assert!(html.contains("Montant total"), "no total: {html}");
+        assert!(html.contains("1 personne × 65 €"), "no breakdown: {html}");
+    }
+
+    /// With no date picked yet there is no price to multiply, so the form says
+    /// what is missing rather than showing a figure.
+    #[test]
+    fn without_a_date_the_total_waits_for_one() {
+        let html = form_with(None);
+
+        assert!(html.contains("Choisissez une date pour connaître le montant total."), "{html}");
+        assert!(!html.contains("Montant total :"), "{html}");
+    }
+
     /// A date clicked on the home page, or on the workshop's own page, is not a
     /// question to be asked again: the picker opens on it and leaves the others
     /// out.
@@ -651,15 +803,38 @@ mod tests {
         );
     }
 
-    /// The legal basis is the contract, not consent: the details are needed to run
-    /// the workshop at all. A tick box would suggest one could decline and book
-    /// anyway, which is the mistake this guards against.
+    /// The newsletter rests on consent, so its box has to be there and start
+    /// unticked: a pre-ticked box is no consent at all (CJEU, Planet49).
     #[test]
-    fn the_form_asks_for_no_consent_it_could_not_honour() {
+    fn the_newsletter_box_starts_unticked() {
         let html = form_with(None);
 
-        assert!(!html.contains(r#"type="checkbox""#), "no box belongs here: {html}");
-        assert!(!html.contains("J'autorise"), "nor anything asking to allow: {html}");
+        let field = input_with_id(&html, "newsletter");
+        assert!(field.contains(r#"type="checkbox""#), "not a tick box: {field}");
+        assert!(!field.contains("checked"), "the box must start unticked: {field}");
+        assert!(
+            html.contains("J'autorise l'envoi d'une newsletter sur mon adresse mail"),
+            "the box is unlabelled: {html}"
+        );
+    }
+
+    /// Declining the newsletter is the default, so the notice it starts with must
+    /// still say the details serve the booking alone.
+    #[test]
+    fn the_notice_starts_on_the_booking_alone() {
+        let html = form_with(None);
+
+        assert!(html.contains("servent uniquement à gérer cette réservation"), "{html}");
+        assert!(!html.contains("vous envoyer la newsletter"), "{html}");
+    }
+
+    /// Consent cannot be a condition of booking, so the box must not be required.
+    #[test]
+    fn the_newsletter_box_is_not_required() {
+        let html = form_with(None);
+
+        let field = input_with_id(&html, "newsletter");
+        assert!(!field.contains("required"), "booking must not hinge on it: {field}");
     }
 
     /// A link outlives the date it carries. An id nobody recognises has to leave
@@ -722,13 +897,13 @@ mod tests {
         assert!(html.contains(OWNER.address), "no address: {html}");
     }
 
-    /// A field that no longer refuses to submit has to say so, or it still reads
-    /// as mandatory.
+    /// A mandatory field must not be labelled optional.
     #[test]
-    fn the_email_label_says_it_is_optional() {
+    fn the_email_label_no_longer_says_it_is_optional() {
         let html = form_html();
 
-        assert!(html.contains("Adresse e-mail (facultatif)"), "{html}");
+        assert!(!html.contains("Adresse e-mail (facultatif)"), "{html}");
+        assert!(html.contains("Adresse e-mail"), "{html}");
     }
 
     /// With no date to pick, the page's one job is to point back at the workshop,

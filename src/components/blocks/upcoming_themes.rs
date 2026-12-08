@@ -242,6 +242,7 @@ mod tests {
             theme_name: theme_name.to_owned(),
             photo_url: format!("/media/theme/{theme_id}?v=1"),
             price: 65.0,
+            promo_percent: 0,
             max_persons: 8,
             booked_persons: 2,
             min_persons: 1,

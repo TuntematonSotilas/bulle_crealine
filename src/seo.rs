@@ -173,7 +173,7 @@ mod tests {
     fn the_sitemap_never_offers_a_page_that_has_nothing_to_rank() {
         let paths = sitemap_paths(&[workshop("aperos-creatifs", false)]);
 
-        for unwanted in ["/admin", "/admin/login", "/newsletter", "/booking/aperos-creatifs"] {
+        for unwanted in ["/admin", "/admin/login", "/booking/aperos-creatifs"] {
             assert!(
                 !paths.contains(&unwanted.to_owned()),
                 "{unwanted} should be left out: {paths:?}"

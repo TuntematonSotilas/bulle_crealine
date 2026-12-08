@@ -24,7 +24,8 @@ pub struct BookingDoc {
     /// while workshops were an enum already holds.
     pub service_type: String,
     pub name: String,
-    /// Lowercased. Optional: a visitor may leave it blank.
+    /// Lowercased. Required on new bookings; may be empty on those taken while
+    /// it was optional.
     pub email: String,
     /// As the visitor typed it, which is what the admin reads and dials.
     pub phone: String,
@@ -40,6 +41,16 @@ pub struct BookingDoc {
     pub comment: String,
     /// Note kept by the admin; the only field the admin area edits.
     pub admin_comment: String,
+    /// Whether the visitor agreed to receive the newsletter at [`Self::email`].
+    ///
+    /// Defaulted to `false` because documents written before the box existed
+    /// carry no such field, and no consent was asked for them.
+    #[serde(default)]
+    pub newsletter_consent: bool,
+    /// When that consent was given, kept as proof of it (GDPR article 7.1).
+    /// `None` whenever [`Self::newsletter_consent`] is `false`.
+    #[serde(default)]
+    pub newsletter_consent_at: Option<DateTime>,
     pub created_at: DateTime,
     /// Whether the admin removed this booking. Deleting is logical: the document
     /// stays, but it drops out of the capacity count and of the contacts to warn.
@@ -254,6 +265,11 @@ mod tests {
 
         assert!(!booking.is_deleted, "a legacy booking must count as active");
         assert_eq!(booking.deletion_comment, "");
+        assert!(
+            !booking.newsletter_consent,
+            "a legacy booking never consented to the newsletter"
+        );
+        assert_eq!(booking.newsletter_consent_at, None);
         assert_eq!(
             booking.phone_key, "",
             "and carry no phone key until startup backfills one"

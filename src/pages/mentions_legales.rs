@@ -65,9 +65,9 @@ pub fn MentionsLegales() -> impl IntoView {
                     "Données personnelles"
                 </h2>
                 <p class="text-sm leading-relaxed text-muted-foreground">
-                    "Ce qui est collecté lors d'une réservation, pourquoi, combien de
-                     temps c'est conservé et comment exercer vos droits est détaillé
-                     dans la "
+                    "Ce qui est collecté lors d'une réservation ou d'une inscription à
+                     la newsletter, pourquoi, combien de temps c'est conservé et
+                     comment exercer vos droits est détaillé dans la "
                     <a
                         href="/politique-de-confidentialite"
                         class="font-medium underline underline-offset-4 text-primary"

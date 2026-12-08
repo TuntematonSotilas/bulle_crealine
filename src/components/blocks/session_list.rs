@@ -11,6 +11,7 @@ use leptos::either::Either;
 use leptos::prelude::*;
 
 use crate::components::ui::button::{Button, ButtonSize};
+use crate::components::ui::price_tag::PriceTag;
 use crate::models::SessionView;
 
 /// The dates of one offer.
@@ -33,7 +34,7 @@ pub fn SessionList(sessions: Vec<SessionView>) -> impl IntoView {
 pub fn SessionRow(session: SessionView) -> impl IntoView {
     let full = session.is_full();
     let availability = session.availability_label();
-    let price = session.price_label();
+    let (price, promo_percent) = (session.price, session.promo_percent);
 
     let action = if full {
         Either::Left(view! {
@@ -59,7 +60,7 @@ pub fn SessionRow(session: SessionView) -> impl IntoView {
             <div class="flex flex-col gap-1">
                 <span class="font-medium">{session.date_label}</span>
                 <span class="flex gap-2 items-center text-sm">
-                    <span class="text-muted-foreground">{price}</span>
+                    <PriceTag price=price promo_percent=promo_percent/>
                     <Users class="w-3.5 h-3.5 shrink-0 text-heading-soft"/>
                     <span class=if full {
                         "font-medium text-destructive"
@@ -91,6 +92,7 @@ mod tests {
             theme_name: "Aquarelle".to_owned(),
             photo_url: "/media/theme/651d1f0a0000000000000099".to_owned(),
             price,
+            promo_percent: 0,
             max_persons: 8,
             booked_persons,
             min_persons: 1,

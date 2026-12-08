@@ -26,7 +26,8 @@ pub use service_pdf::{MAX_PDF_BYTES, MAX_PDF_LABEL, ServicePdfLink, is_pdf};
 pub use service_photo::{MAX_SERVICE_PHOTOS, ServicePhotoView};
 pub use session::{
     BookingOffer, HOME_CARD_DATES, HOME_CARDS, HOME_CARDS_MAX, SESSIONS_PER_CARD, SessionGroup,
-    SessionView, ThemeSessions, UpcomingPage, group_by_service_and_theme, group_by_theme,
+    SessionView, ThemeSessions, UpcomingPage, MAX_PROMO_PERCENT, discounted_cents, euros, group_by_service_and_theme,
+    group_by_theme,
 };
 pub use studio::{APP_HOST, DATA_HOST, Host, OWNER, SITE_ORIGIN, Studio, site_url};
 pub use theme::{AffectedSession, MAX_PHOTO_BYTES, MAX_PHOTO_LABEL, ThemeView};

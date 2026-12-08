@@ -9,6 +9,37 @@ Live here : https://bulle-crealine.fr
 * Install Cargo Leptos : `cargo install --locked cargo-leptos`
 * Install Tailwind :  `npm i`
 
+## Variables d'environnement
+
+Toutes facultatives : sans elles, le site public démarre quand même (voir
+[Réservations](#réservations-mongodb) et [Administration](#administration)).
+Le hash et le secret se génèrent avec
+`cargo run --example hash_password --features ssr -- "<mot de passe>"`.
+
+Windows (PowerShell) :
+
+```powershell
+$env:MONGODB_URI="mongodb+srv://...";
+# $env:MONGODB_DATABASE="bulle_crealine_db";  # facultatif
+$env:ADMIN_EMAIL="vous@exemple.fr";
+$env:ADMIN_SESSION_SECRET="<secret>";
+$env:ADMIN_PASSWORD_HASH='<hash>';
+```
+
+Linux (`~/.bashrc`) :
+
+```bash
+export MONGODB_URI="mongodb+srv://..."
+# export MONGODB_DATABASE="bulle_crealine_db"  # facultatif
+export ADMIN_EMAIL="vous@exemple.fr"
+export ADMIN_SESSION_SECRET="<secret>"
+export ADMIN_PASSWORD_HASH='<hash>'
+```
+
+Le hash est entre **apostrophes** dans les deux cas : il contient des `$`
+(`$argon2id$v=19$...`) que des guillemets doubles feraient interpréter comme des
+variables.
+
 ## Run 
 
     cargo leptos watch
@@ -44,9 +75,6 @@ Une seule variable est nécessaire :
 Sans `MONGODB_URI`, le site public démarre normalement : seules les pages de
 réservation et d'administration signalent que les données sont inaccessibles.
 
-    $env:MONGODB_URI = "mongodb+srv://..."
-    cargo leptos watch
-
 ## Administration
 
 Il n'y a qu'un seul compte admin, défini par trois variables d'environnement — pas de
@@ -63,11 +91,7 @@ Les deux dernières se génèrent d'un coup :
 
     cargo run --example hash_password --features ssr -- "<mot de passe>"
 
-En local (.bashrc) :
-
-    export ADMIN_EMAIL="vous@exemple.fr"
-    export ADMIN_PASSWORD_HASH="<hash>"
-    export ADMIN_SESSION_SECRET="<secret>"
+Exemples de définition : voir [Variables d'environnement](#variables-denvironnement).
 
 ### Fonctionnement
 

@@ -29,7 +29,9 @@ impl ThemeMode {
 
         // Use Effect to handle browser-only initialization
         Effect::new(move |_| {
-            let initial = Self::get_storage_state().unwrap_or(Self::prefers_dark_mode());
+            // Light unless the visitor chose dark with the toggle: the system
+            // setting is deliberately not consulted.
+            let initial = Self::get_storage_state().unwrap_or(false);
             theme_mode.state.set(initial);
         });
 
@@ -64,16 +66,6 @@ impl ThemeMode {
             .and_then(|storage| storage.get(LOCALSTORAGE_KEY).ok())
             .flatten()
             .and_then(|entry| entry.parse::<bool>().ok())
-    }
-
-    /// Checks whether the user's system prefers dark mode based on media queries.
-    fn prefers_dark_mode() -> bool {
-        window()
-            .match_media("(prefers-color-scheme: dark)")
-            .ok()
-            .flatten()
-            .map(|media| media.matches())
-            .unwrap_or_default()
     }
 
     /// Stores the dark mode state in local storage.

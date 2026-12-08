@@ -3,7 +3,7 @@ use leptos::either::Either;
 use leptos::prelude::*;
 
 use crate::components::blocks::session_list::SessionList;
-use crate::models::SessionGroup;
+use crate::models::{SessionGroup, SessionView};
 
 /// One workshop on one theme, as the home page advertises it.
 ///
@@ -36,6 +36,11 @@ pub fn SessionCard(group: SessionGroup) -> impl IntoView {
         sessions,
         ..
     } = group;
+
+    // Flagged on the card the way a shop flags a product on sale, so the offer is
+    // seen before the dates are read. Only over the dates shown: a discount on one
+    // the card does not list is not on offer here.
+    let on_promo = sessions.iter().any(SessionView::has_promo);
 
     // The workshop page opens on this theme, its dates unfolded, rather than on its
     // grid: the card has just said there are more of them, and that page is where
@@ -82,8 +87,18 @@ pub fn SessionCard(group: SessionGroup) -> impl IntoView {
                 // belong to, the grid being one flat list. Its text sits on the
                 // pale surface rather than in the accent colour, which at this
                 // size would not clear the contrast floor.
-                <span class="px-2.5 py-0.5 text-xs font-medium rounded-full bg-surface text-surface-foreground">
-                    {service_label}
+                <span class="flex flex-wrap gap-1.5 items-center">
+                    <span class="px-2.5 py-0.5 text-xs font-medium rounded-full bg-surface text-surface-foreground">
+                        {service_label}
+                    </span>
+                    {on_promo
+                        .then(|| {
+                            view! {
+                                <span class="px-3 py-1 text-sm font-semibold rounded-full bg-promo text-promo-foreground promo-shine">
+                                    "Promo"
+                                </span>
+                            }
+                        })}
                 </span>
             </header>
 
@@ -127,7 +142,7 @@ pub fn SessionCard(group: SessionGroup) -> impl IntoView {
 #[cfg(all(test, feature = "ssr"))]
 mod tests {
     use super::*;
-    use crate::models::{SessionView, group_by_service_and_theme};
+    use crate::models::group_by_service_and_theme;
 
     /// An offer already resolved the way the server hands it over: the workshop is
     /// a row now, so its wording arrives on the view rather than being derived.
@@ -148,6 +163,7 @@ mod tests {
             theme_name: THEME.to_owned(),
             photo_url: "/media/theme/651d1f0a0000000000000099".to_owned(),
             price,
+            promo_percent: 0,
             max_persons: 8,
             booked_persons,
             min_persons: 1,
@@ -332,5 +348,29 @@ mod tests {
             theme < photo && photo < description && description < date,
             "out of order: theme {theme}, photo {photo}, description {description}, date {date}"
         );
+    }
+
+    #[test]
+    fn a_card_without_a_discount_says_nothing_of_one() {
+        let html = card_html(one_date(0));
+
+        assert!(!html.contains(">Promo<"), "{html}");
+    }
+
+    /// One discounted date is enough to flag the card, and the date itself shows
+    /// what it costs now.
+    #[test]
+    fn a_card_with_a_discounted_date_is_flagged() {
+        let discounted = SessionView {
+            promo_percent: 20,
+            ..date("s2", "dimanche 12 juillet", 65.0, 0)
+        };
+        let html = card_html(card(
+            vec![date("s1", "dimanche 5 juillet", 65.0, 0), discounted],
+            0,
+        ));
+
+        assert!(html.contains(">Promo<"), "the card is not flagged: {html}");
+        assert!(html.contains("52 €"), "the discounted price is missing: {html}");
     }
 }

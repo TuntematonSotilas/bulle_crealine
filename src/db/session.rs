@@ -26,7 +26,14 @@ pub struct SessionDoc {
     pub date: DateTime,
     /// The theme this session is about, in [`crate::db::theme`].
     pub theme_id: ObjectId,
+    /// Price before any discount, in euros.
     pub price: f64,
+    /// Discount in percent, 0 to 99; 0 means none.
+    ///
+    /// Defaulted because sessions written before discounts existed carry no
+    /// such field, and they had none.
+    #[serde(default)]
+    pub promo_percent: u32,
     /// How many people the session can take in total.
     pub max_persons: u32,
 }
@@ -68,6 +75,7 @@ impl SessionDoc {
                 .unwrap_or_else(|| "Thème supprimé".to_owned()),
             photo_url: theme.map(ThemeSummaryDoc::photo_url).unwrap_or_default(),
             price: self.price,
+            promo_percent: self.promo_percent,
             max_persons: self.max_persons,
             booked_persons,
             // One, not zero, when the workshop is gone: the minimum is read as
@@ -239,6 +247,7 @@ pub async fn update(id: ObjectId, session: &SessionDoc) -> Result<(), DbError> {
             "date": session.date,
             "theme_id": session.theme_id,
             "price": session.price,
+            "promo_percent": session.promo_percent,
             "max_persons": session.max_persons,
         }
     };
@@ -257,4 +266,28 @@ pub async fn delete(id: ObjectId) -> Result<(), DbError> {
     sessions()?.delete_one(doc! { "_id": id }).await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sessions stored before discounts existed have no `promo_percent`, and must
+    /// still load -- as sessions without one.
+    #[test]
+    fn a_session_predating_discounts_reads_as_undiscounted() {
+        let legacy = doc! {
+            "_id": ObjectId::new(),
+            "service_type": "aperos-creatifs",
+            "date": DateTime::now(),
+            "theme_id": ObjectId::new(),
+            "price": 65.0,
+            "max_persons": 8i64,
+        };
+
+        let session: SessionDoc =
+            bson::from_document(legacy).expect("a legacy session should still deserialize");
+
+        assert_eq!(session.promo_percent, 0);
+    }
 }

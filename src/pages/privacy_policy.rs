@@ -4,6 +4,11 @@ use crate::components::seo::PageMeta;
 use crate::components::ui::lines::Lines;
 use crate::models::{APP_HOST, DATA_HOST, OWNER};
 
+/// How long the newsletter keeps an address: until the visitor withdraws, and
+/// no longer than the CNIL's three years without contact for a prospect.
+pub const NEWSLETTER_RETENTION: &str =
+    "jusqu'à votre désinscription, et au plus 3 ans sans contact de votre part";
+
 /// How long a booking is kept, counted from the last contact.
 ///
 /// Stated here because this page is where the promise is made. Note that nothing in
@@ -50,25 +55,35 @@ pub fn PrivacyPolicyPage() -> impl IntoView {
                     ("Responsable du traitement", format!("{}, {}", OWNER.owner, OWNER.email)),
                     (
                         "Données collectées",
-                        "Nom, téléphone, email (facultatif), nombre de participants et \
-                         commentaire éventuel, saisis au moment de la réservation."
+                        "Nom, téléphone, email, nombre de participants et \
+                         commentaire éventuel, saisis au moment de la réservation, \
+                         ainsi que votre accord pour recevoir la newsletter, et la \
+                         date de cet accord, si vous avez coché la case prévue."
                             .to_owned(),
                     ),
                     (
                         "Finalité",
                         "Gérer la réservation et pouvoir vous joindre au sujet de la \
-                         séance concernée."
+                         séance concernée. Si vous l'avez accepté, vous envoyer par \
+                         email la newsletter de l'atelier (prochaines séances, \
+                         actualités)."
                             .to_owned(),
                     ),
                     (
                         "Base légale",
-                        "L'exécution du contrat (article 6.1.b du RGPD) : ces \
-                         informations sont nécessaires pour tenir l'atelier. Elles ne \
-                         sont jamais utilisées à d'autres fins, ni transmises à des \
-                         tiers, ni vendues."
+                        "Pour la réservation, l'exécution du contrat (article 6.1.b \
+                         du RGPD) : ces informations sont nécessaires pour tenir \
+                         l'atelier. Pour la newsletter, votre consentement (article \
+                         6.1.a), donné en cochant une case qui ne l'est jamais par \
+                         défaut. Refuser la newsletter n'empêche pas de réserver. Vos \
+                         données ne sont utilisées à aucune autre fin, ni transmises \
+                         à des tiers, ni vendues."
                             .to_owned(),
                     ),
-                    ("Durée de conservation", RETENTION.to_owned()),
+                    (
+                        "Durée de conservation",
+                        format!("Réservation : {RETENTION}. Newsletter : {NEWSLETTER_RETENTION}."),
+                    ),
                     (
                         "Destinataires",
                         // The hosts are named here rather than pointed at: a visitor
@@ -98,6 +113,12 @@ pub fn PrivacyPolicyPage() -> impl IntoView {
                     "Vous disposez d'un droit d'accès, de rectification, d'effacement,
                      d'opposition, de limitation et de portabilité sur les données qui
                      vous concernent."
+                </p>
+                <p class="text-sm leading-relaxed text-muted-foreground">
+                    "Vous pouvez retirer à tout moment votre accord pour recevoir la
+                     newsletter, sans que cela remette en cause votre réservation ni
+                     ce qui a été envoyé auparavant : il suffit de le demander par
+                     email à l'adresse ci-dessous."
                 </p>
                 <p class="text-sm leading-relaxed text-muted-foreground">
                     "Pour les exercer, écrivez à "
@@ -176,6 +197,7 @@ mod tests {
 
         assert!(html.contains("6.1.b"), "no legal basis: {html}");
         assert!(html.contains(RETENTION), "no retention period: {html}");
+        assert!(html.contains(NEWSLETTER_RETENTION), "no newsletter retention: {html}");
         assert!(html.contains("CNIL"), "no supervisory authority: {html}");
         assert!(html.contains("rectification"), "no list of rights: {html}");
     }
@@ -193,6 +215,17 @@ mod tests {
         assert!(html.contains(APP_HOST.location), "no location for the site: {html}");
         assert!(html.contains(DATA_HOST.location), "no location for the data: {html}");
         assert!(html.contains("Aucun"), "nothing said about transfers: {html}");
+    }
+
+    /// The newsletter rests on consent, which has a basis of its own and has to
+    /// be withdrawable as easily as it was given.
+    #[test]
+    fn the_policy_accounts_for_the_newsletter_consent() {
+        let html = page_html();
+
+        assert!(html.contains("6.1.a"), "no legal basis for the newsletter: {html}");
+        assert!(html.contains("retirer à tout moment"), "no way to withdraw: {html}");
+        assert!(html.contains("n'empêche pas de réserver"), "consent looks forced: {html}");
     }
 
     /// The site sets one cookie and runs no tracker, which is what lets it do

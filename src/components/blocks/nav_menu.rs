@@ -160,12 +160,6 @@ fn DesktopNav(services: Services) -> impl IntoView {
                     </NavigationMenuItem>
 
                     <NavigationMenuItem>
-                        <NavigationMenuLink href="/newsletter" class=navigation_menu_trigger_style()>
-                            "Newsletter"
-                        </NavigationMenuLink>
-                    </NavigationMenuItem>
-
-                    <NavigationMenuItem>
                         <ThemeToggle/>
                     </NavigationMenuItem>
                 </NavigationMenuList>
