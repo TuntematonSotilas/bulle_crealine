@@ -5,10 +5,66 @@
 //! there would answer on `/assets/robots.txt`, which no crawler ever asks for. The
 //! favicon is served by hand for the same reason.
 
-use actix_web::HttpResponse;
+use actix_web::body::{EitherBody, MessageBody};
+use actix_web::dev::{ServiceRequest, ServiceResponse};
+use actix_web::http::Method;
+use actix_web::http::header::LOCATION;
+use actix_web::middleware::Next;
+use actix_web::{Error, HttpResponse};
 
 use crate::auth::ADMIN_PATH;
-use crate::models::{ServiceView, is_valid_slug, site_url};
+use crate::models::{ALIAS_HOSTS, SITE_ORIGIN, ServiceView, is_valid_slug, site_url};
+
+/// Sends a request made under one of [`ALIAS_HOSTS`] to the same path on
+/// [`SITE_ORIGIN`], permanently.
+///
+/// Without it the provider's address serves every page a second time, and a
+/// search engine is free to rank that copy instead of the real domain. A 301 is
+/// what tells it the move is for good and to carry the ranking over.
+///
+/// Only reads (`GET`, `HEAD`) are redirected: a form posted to the old address
+/// would lose its body on the way, so it is served where it landed. Any host not
+/// listed -- `localhost`, a preview -- is left alone.
+pub async fn canonical_host<B>(
+    request: ServiceRequest,
+    next: Next<B>,
+) -> Result<ServiceResponse<EitherBody<B>>, Error>
+where
+    B: MessageBody + 'static,
+{
+    let is_read = matches!(*request.method(), Method::GET | Method::HEAD);
+    let target = is_read
+        .then(|| {
+            let host = request.connection_info().host().to_owned();
+            let path_and_query = request
+                .uri()
+                .path_and_query()
+                .map_or("/", |found| found.as_str())
+                .to_owned();
+            redirect_target(&host, &path_and_query)
+        })
+        .flatten();
+
+    if let Some(target) = target {
+        let redirect = HttpResponse::MovedPermanently()
+            .insert_header((LOCATION, target))
+            .finish();
+        return Ok(request.into_response(redirect).map_into_right_body());
+    }
+
+    next.call(request).await.map(ServiceResponse::map_into_left_body)
+}
+
+/// Where a request for `path_and_query` made under `host` belongs, or `None`
+/// when it is already in the right place.
+fn redirect_target(host: &str, path_and_query: &str) -> Option<String> {
+    // Hosts are case-insensitive, and may carry a port.
+    let name = host.split(':').next().unwrap_or(host).to_ascii_lowercase();
+
+    ALIAS_HOSTS
+        .contains(&name.as_str())
+        .then(|| format!("{SITE_ORIGIN}{path_and_query}"))
+}
 
 /// The pages that exist whatever the database says.
 ///
@@ -192,6 +248,31 @@ mod tests {
     }
 
     /// The map is worth nothing if nothing points at it.
+    #[test]
+    fn the_provider_address_is_sent_to_the_real_domain() {
+        assert_eq!(
+            redirect_target("bulle-crealine.onrender.com", "/contact?x=1").as_deref(),
+            Some("https://www.bulle-crealine.fr/contact?x=1")
+        );
+    }
+
+    #[test]
+    fn the_bare_domain_is_sent_to_www() {
+        assert_eq!(
+            redirect_target("Bulle-Crealine.fr:443", "/").as_deref(),
+            Some("https://www.bulle-crealine.fr/")
+        );
+    }
+
+    /// The real domain must never redirect to itself, and a host nobody listed
+    /// -- a developer's machine -- must keep working as it is.
+    #[test]
+    fn the_real_domain_and_unknown_hosts_are_left_alone() {
+        assert_eq!(redirect_target("www.bulle-crealine.fr", "/"), None);
+        assert_eq!(redirect_target("localhost:3000", "/"), None);
+        assert_eq!(redirect_target("127.0.0.1:3000", "/"), None);
+    }
+
     #[test]
     fn robots_points_at_the_sitemap() {
         let robots = robots_txt();

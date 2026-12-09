@@ -88,9 +88,16 @@ pub const DATA_HOST: Host = Host {
 /// `<head>` the server had just got right. One value both builds read is the only
 /// shape that cannot drift.
 ///
-/// The day a domain of its own is attached, this line is what changes -- the
-/// canonicals, the `og:url` and the sitemap all read it through [`site_url`].
-pub const SITE_ORIGIN: &str = "https://bulle-crealine.onrender.com";
+/// The canonicals, the `og:url`, `robots.txt` and the sitemap all read it through
+/// [`site_url`], so this one line decides which address search engines index.
+/// Requests reaching the site under another name are sent here by
+/// [`crate::seo::canonical_host`].
+pub const SITE_ORIGIN: &str = "https://www.bulle-crealine.fr";
+
+/// Other names the same server answers to, which must not compete with
+/// [`SITE_ORIGIN`] in search results: the hosting provider's own address, and
+/// the bare domain. Each is answered with a permanent redirect.
+pub const ALIAS_HOSTS: [&str; 2] = ["bulle-crealine.onrender.com", "bulle-crealine.fr"];
 
 /// An absolute URL for a path rooted at the site.
 ///
