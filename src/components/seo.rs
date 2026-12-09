@@ -75,6 +75,36 @@ pub fn PageMeta(
     }
 }
 
+/// What search engines read about the studio as a business: its name and the
+/// spelling without accents people type, where it is, how to reach it.
+///
+/// Placed on the home page only, which is the page that stands for the business.
+/// It is what lets a search for "bulle crealine" or "atelier créatif Feurs" be
+/// answered with the studio itself rather than with a page that happens to match.
+#[component]
+pub fn BusinessData() -> impl IntoView {
+    view! { <script type="application/ld+json" inner_html=business_json()></script> }
+}
+
+/// The JSON-LD behind [`BusinessData`], built from [`OWNER`](crate::models::OWNER)
+/// so it cannot disagree with the contact page.
+fn business_json() -> String {
+    use crate::models::OWNER;
+
+    let telephone = OWNER.phone_link().trim_start_matches("tel:").to_owned();
+
+    // Every value is a constant of this crate holding no quote nor backslash,
+    // which the test below checks; nothing typed by a visitor reaches here.
+    format!(
+        r#"{{"@context":"https://schema.org","@type":"LocalBusiness","name":"Bulle Créaline","alternateName":["Bulle Crealine","Bulle Créaline (E.I)"],"description":"Ateliers créatifs bien-être à Feurs, dans la Loire : parents-enfants, apéros créatifs entre adultes, accompagnements individuels et ateliers en institution.","url":"{url}","image":"{image}","telephone":"{telephone}","email":"{email}","founder":{{"@type":"Person","name":"{owner}"}},"address":{{"@type":"PostalAddress","streetAddress":"5 Rue Marc Seguin","postalCode":"42110","addressLocality":"Feurs","addressRegion":"Loire","addressCountry":"FR"}},"areaServed":"Feurs","hasMap":"{map}"}}"#,
+        url = site_url("/"),
+        image = site_url("/assets/meta.png"),
+        email = OWNER.email,
+        owner = OWNER.owner,
+        map = OWNER.map_url,
+    )
+}
+
 /// A description cut down to what a search result will show, ended on a word.
 ///
 /// Workshop descriptions are typed in the admin area and are written for the page,
@@ -179,7 +209,7 @@ mod head_tests {
         );
         assert!(
             canonical_element(&head).contains(
-                r#"href="https://bulle-crealine.fr/services/aperos-creatifs""#
+                r#"href="https://www.bulle-crealine.fr/services/aperos-creatifs""#
             ),
             "the canonical points elsewhere: {head}"
         );
@@ -204,7 +234,7 @@ mod head_tests {
     fn the_canonical_and_the_shared_address_are_the_same_absolute_one() {
         let head = head_of_a_page(false);
 
-        let canonical = "https://bulle-crealine.fr/services/aperos-creatifs";
+        let canonical = "https://www.bulle-crealine.fr/services/aperos-creatifs";
 
         assert!(
             canonical_element(&head).contains(&format!(r#"href="{canonical}""#)),
@@ -283,5 +313,23 @@ mod tests {
         let cut = clamp_description("Ateliers créatifs, à Feurs, dans la Loire", 20);
 
         assert!(!cut.contains(",…"), "a comma left before the ellipsis: {cut}");
+    }
+
+    /// A typo in the hand-built JSON would silently void the whole block, so it
+    /// has to parse, and carry what it exists for.
+    #[test]
+    fn the_business_data_is_valid_json_about_the_studio() {
+        let data: serde_json::Value =
+            serde_json::from_str(&business_json()).expect("the JSON-LD should parse");
+
+        assert_eq!(data["@type"], "LocalBusiness");
+        assert_eq!(data["url"], "https://www.bulle-crealine.fr/");
+        assert_eq!(data["address"]["addressLocality"], "Feurs");
+        assert!(
+            data["alternateName"]
+                .as_array()
+                .is_some_and(|names| names.iter().any(|name| name == "Bulle Crealine")),
+            "the spelling without accents is missing: {data}"
+        );
     }
 }

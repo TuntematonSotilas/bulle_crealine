@@ -2,7 +2,7 @@ use leptos::prelude::*;
 
 use crate::api::sessions::next_sessions;
 use crate::components::blocks::SessionCard;
-use crate::components::seo::PageMeta;
+use crate::components::seo::{BusinessData, PageMeta};
 use crate::components::ui::button::{Button, ButtonSize, ButtonVariant};
 use crate::models::{HOME_CARDS, SessionGroup};
 
@@ -29,6 +29,7 @@ pub fn HomePage() -> impl IntoView {
             description="Ateliers créatifs bien-être à Feurs, dans la Loire : parents-enfants, apéros créatifs entre adultes, accompagnements individuels et ateliers en institution."
             path="/"
         />
+        <BusinessData/>
 
         <div class="home-hero border border-(--border) rounded-[2rem] shadow-(--shadow) max-w-4xl mx-auto">
             // The page's one `h1`, and the only heading on the site that may be

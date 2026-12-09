@@ -29,5 +29,5 @@ pub use session::{
     SessionView, ThemeSessions, UpcomingPage, MAX_PROMO_PERCENT, discounted_cents, euros, group_by_service_and_theme,
     group_by_theme,
 };
-pub use studio::{APP_HOST, DATA_HOST, Host, OWNER, SITE_ORIGIN, Studio, site_url};
+pub use studio::{ALIAS_HOSTS, APP_HOST, DATA_HOST, Host, OWNER, SITE_ORIGIN, Studio, site_url};
 pub use theme::{AffectedSession, MAX_PHOTO_BYTES, MAX_PHOTO_LABEL, ThemeView};

@@ -67,6 +67,9 @@ async fn main() -> std::io::Result<()> {
             // say out loud how long each kind of response may be reused; outermost
             // of the two, so the guard's redirect is covered as well
             .wrap(middleware::from_fn(cache_headers))
+            // outermost: a request under the provider's address, or the bare
+            // domain, is sent to the real one before anything else looks at it
+            .wrap(middleware::from_fn(seo::canonical_host))
             // serve JS/WASM/CSS from `pkg`
             .service(Files::new("/pkg", format!("{site_root}/pkg")))
             // serve other assets from the `assets` directory
