@@ -273,7 +273,7 @@ pub async fn session_contacts(id: String) -> Result<Vec<BookingContact>, ServerF
 /// used to derive its label and description from an enum variant, and now carries
 /// them resolved so that no page has to join anything.
 #[cfg(feature = "ssr")]
-async fn with_booked_persons(
+pub(crate) async fn with_booked_persons(
     sessions: Vec<crate::db::session::SessionDoc>,
 ) -> Result<Vec<SessionView>, ServerFnError> {
     use std::collections::HashMap;

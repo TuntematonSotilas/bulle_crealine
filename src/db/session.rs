@@ -169,6 +169,18 @@ pub async fn count_upcoming_by_service_and_theme()
 }
 
 /// Every session, soonest first, for the admin listing.
+/// The sessions from `from` included to `to` excluded, soonest first.
+pub async fn list_between(from: DateTime, to: DateTime) -> Result<Vec<SessionDoc>, DbError> {
+    let found = sessions()?
+        .find(doc! { "date": { "$gte": from, "$lt": to } })
+        .sort(doc! { "date": 1, "_id": 1 })
+        .await?
+        .try_collect()
+        .await?;
+
+    Ok(found)
+}
+
 pub async fn list_all() -> Result<Vec<SessionDoc>, DbError> {
     let found = sessions()?
         .find(doc! {})

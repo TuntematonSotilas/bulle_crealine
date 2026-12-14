@@ -1,9 +1,4 @@
 /* my styles*/
-/* First, because CSS ignores an `@import` that follows any other rule -- the
-   `@font-face` blocks below would otherwise silently drop the home page's
-   stylesheet. */
-@import "/assets/home.css";
-
 /* Served from this site rather than from fonts.googleapis.com.
    Not a matter of speed: loading a face from Google sends every visitor's IP
    address to a third country before anything on the page has asked their consent,
@@ -12,8 +7,8 @@
    one cookie, the admin session, and needs no banner at all.
    Both faces are under the SIL Open Font License; see assets/fonts/OFL.txt.
    `font-display: swap` is kept from the URL this replaces: a heading shows in the
-   fallback for a frame rather than not at all, the hero title being the first
-   thing on the page. */
+   fallback for a frame rather than not at all, the home page's title being the
+   first thing on it. */
 @font-face {
     font-family: "Comfortaa";
     /* The variable file, not the static Regular: the design asks for 300 to 700,

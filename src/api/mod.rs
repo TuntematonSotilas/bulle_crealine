@@ -6,10 +6,12 @@
 
 pub mod bookings;
 pub mod catalogue;
+pub mod newsletter;
 pub mod service_pdfs;
 pub mod service_photos;
 pub mod services;
 pub mod sessions;
+pub mod studio_photos;
 pub mod themes;
 
 /// Shown when Mongo is unreachable or misconfigured.

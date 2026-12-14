@@ -77,6 +77,30 @@ pub async fn service_photo(id: web::Path<String>) -> HttpResponse {
     }
 }
 
+/// `GET /media/studio-photo/{id}` — one photo of the "Mon atelier" page.
+///
+/// Cached for a year without a stamp: editing a photo changes its caption and its
+/// position, never the bytes behind its id.
+pub async fn studio_photo(id: web::Path<String>) -> HttpResponse {
+    use crate::db::{session, studio_photo};
+
+    let Ok(photo_id) = session::parse_id(&id) else {
+        return HttpResponse::NotFound().finish();
+    };
+
+    match studio_photo::photo(photo_id).await {
+        Ok(Some((bytes, content_type))) => HttpResponse::Ok()
+            .content_type(content_type)
+            .insert_header((header::CACHE_CONTROL, "public, max-age=31536000, immutable"))
+            .body(bytes),
+        Ok(None) => HttpResponse::NotFound().finish(),
+        Err(error) => {
+            eprintln!("serving a studio photo failed: {error}");
+            HttpResponse::ServiceUnavailable().finish()
+        }
+    }
+}
+
 /// `GET /media/service-pdf/{id}` — the PDF a workshop offers from the catalogue.
 ///
 /// `inline`, so the browser opens it in its own reader rather than saving it; the
