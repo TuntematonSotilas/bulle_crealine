@@ -1,8 +1,10 @@
 use leptos::prelude::*;
 
+use crate::api::studio_photos::studio_photos;
 use crate::components::blocks::studio_place::StudioPlace;
 use crate::components::seo::PageMeta;
 use crate::components::ui::button::{Button, ButtonSize, ButtonVariant};
+use crate::models::StudioPhotoView;
 
 /// The place itself, at `/moi-et-mon-atelier/mon-atelier`.
 ///
@@ -20,6 +22,8 @@ use crate::components::ui::button::{Button, ButtonSize, ButtonVariant};
 /// an invented detail about the room would be worse than a short page.
 #[component]
 pub fn MonAtelierPage() -> impl IntoView {
+    let photos = Resource::new(|| (), |()| async move { studio_photos().await });
+
     view! {
         <PageMeta
             title="Mon atelier à Feurs — Bulle Créaline (E.I)"
@@ -52,6 +56,18 @@ pub fn MonAtelierPage() -> impl IntoView {
                 </p>
             </div>
 
+            <Transition fallback=|| ()>
+                // A page with no photo yet, or whose photos cannot be read, simply
+                // goes without the section: the text above stands on its own.
+                {move || Suspend::new(async move {
+                    photos
+                        .await
+                        .ok()
+                        .filter(|list| !list.is_empty())
+                        .map(|list| view! { <StudioGallery photos=list/> })
+                })}
+            </Transition>
+
             <section class="space-y-4">
                 <h2 class="text-2xl font-bold lg:text-3xl text-heading">"Venir à l'atelier"</h2>
                 <span class="block w-10 h-1 rounded-full bg-heading-soft"></span>
@@ -77,6 +93,44 @@ pub fn MonAtelierPage() -> impl IntoView {
     }
 }
 
+/// The studio's photos, in the order the admin chose, each over its caption.
+#[component]
+fn StudioGallery(photos: Vec<StudioPhotoView>) -> impl IntoView {
+    let tiles = photos
+        .into_iter()
+        .map(|photo| {
+            view! {
+                <li>
+                    <figure class="space-y-2">
+                        <div class="overflow-hidden rounded-[2rem] border border-border aspect-4/3">
+                            // Empty `alt`: the caption right below says it already,
+                            // and a reader would otherwise hear it twice.
+                            <img
+                                src=photo.url
+                                alt=""
+                                loading="lazy"
+                                class="object-cover w-full h-full"
+                            />
+                        </div>
+                        <figcaption class="text-sm leading-6 text-center text-muted-foreground">
+                            {photo.caption}
+                        </figcaption>
+                    </figure>
+                </li>
+            }
+        })
+        .collect::<Vec<_>>();
+
+    view! {
+        <section class="space-y-4">
+            <h2 class="text-2xl font-bold lg:text-3xl text-heading">"L'atelier en images"</h2>
+            <span class="block w-10 h-1 rounded-full bg-heading-soft"></span>
+
+            <ul class="grid gap-6 sm:grid-cols-2">{tiles}</ul>
+        </section>
+    }
+}
+
 #[cfg(all(test, feature = "ssr"))]
 mod tests {
     use super::*;
@@ -86,6 +140,9 @@ mod tests {
     fn page_html() -> String {
         use leptos_router::components::Router;
         use leptos_router::location::RequestUrl;
+
+        // The page owns a `Resource`, for its photos.
+        crate::pages::admin::init_test_executor();
 
         Owner::new().with(|| {
             // The map link and the buttons resolve `aria-current` against the
@@ -127,5 +184,34 @@ mod tests {
             html.contains(r#"href="/moi-et-mon-atelier/photos""#),
             "no way through to the album: {html}"
         );
+    }
+
+    fn photo(id: &str, caption: &str) -> StudioPhotoView {
+        StudioPhotoView {
+            id: id.to_owned(),
+            url: format!("/media/studio-photo/{id}"),
+            caption: caption.to_owned(),
+            position: 0,
+        }
+    }
+
+    /// The photos keep the order they are handed in, which is the one the admin
+    /// chose, and each sits over its caption.
+    #[test]
+    fn the_gallery_shows_each_photo_over_its_caption_in_order() {
+        let html = Owner::new().with(|| {
+            view! {
+                <StudioGallery photos=vec![photo("a1", "The big table"), photo("b2", "The kiln")]/>
+            }
+            .to_html()
+        });
+
+        let first = html.find("/media/studio-photo/a1").expect("first photo missing");
+        let second = html.find("/media/studio-photo/b2").expect("second photo missing");
+        assert!(first < second, "the order was not kept: {html}");
+
+        assert_eq!(html.matches("<figcaption").count(), 2, "{html}");
+        assert!(html.contains("The big table"), "{html}");
+        assert!(html.contains("The kiln"), "{html}");
     }
 }

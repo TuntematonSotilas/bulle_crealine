@@ -170,6 +170,34 @@ pub async fn list_for_session(session_id: ObjectId) -> Result<Vec<BookingDoc>, D
     Ok(found)
 }
 
+/// The address of every booking whose author agreed to the newsletter, as stored:
+/// [`crate::models::newsletter::normalize_recipients`] tidies them.
+///
+/// Deleted bookings included: the consent was given to the newsletter, not to the
+/// session, so cancelling a booking does not withdraw it. A visitor who asks to be
+/// forgotten has their booking purged, which removes the address altogether.
+pub async fn newsletter_emails() -> Result<Vec<String>, DbError> {
+    /// Just the address, so the read carries nothing else.
+    #[derive(Deserialize)]
+    struct EmailOnly {
+        #[serde(default)]
+        email: String,
+    }
+
+    let found: Vec<EmailOnly> = bookings()?
+        .clone_with_type::<EmailOnly>()
+        .find(doc! {
+            "newsletter_consent": true,
+            "email": { "$nin": [null, ""] },
+        })
+        .projection(doc! { "_id": 0, "email": 1 })
+        .await?
+        .try_collect()
+        .await?;
+
+    Ok(found.into_iter().map(|row| row.email).collect())
+}
+
 /// Every booking, deleted ones included, newest first.
 ///
 /// The admin listing shows both, split into two tables, so the split happens

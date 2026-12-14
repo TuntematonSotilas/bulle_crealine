@@ -1,19 +1,23 @@
 pub mod bookings;
 pub mod dashboard;
 pub mod login;
+pub mod newsletter;
 pub mod qrcode;
 pub mod services;
 pub mod sessions;
 pub mod shell;
+pub mod studio;
 pub mod themes;
 
 pub use bookings::AdminBookingsPage;
 pub use dashboard::AdminPage;
 pub use login::AdminLoginPage;
+pub use newsletter::AdminNewsletterPage;
 pub use qrcode::AdminQrCodePage;
 pub use services::AdminServicesPage;
 pub use sessions::AdminSessionsPage;
 pub use shell::AdminShell;
+pub use studio::AdminStudioPage;
 pub use themes::AdminThemesPage;
 
 /// Identity of a row in an admin table: its whole content.

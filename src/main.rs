@@ -86,6 +86,8 @@ async fn main() -> std::io::Result<()> {
             .route("/media/theme/{id}", web::get().to(media::theme_photo))
             // the same, for the photos of a workshop run for a structure
             .route("/media/service-photo/{id}", web::get().to(media::service_photo))
+            // and for the photos of the "Mon atelier" page
+            .route("/media/studio-photo/{id}", web::get().to(media::studio_photo))
             // and for the PDF each workshop offers from the catalogue
             .route("/media/service-pdf/{id}", web::get().to(media::service_pdf))
             // photo and PDF uploads do not fit under actix's 256 kB default body limit

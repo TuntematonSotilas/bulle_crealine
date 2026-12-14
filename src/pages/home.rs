@@ -1,10 +1,13 @@
+use icons::MapPin;
+use leptos::either::Either;
 use leptos::prelude::*;
 
 use crate::api::sessions::next_sessions;
 use crate::components::blocks::SessionCard;
+use crate::components::blocks::studio_place::StudioPlace;
 use crate::components::seo::{BusinessData, PageMeta};
 use crate::components::ui::button::{Button, ButtonSize, ButtonVariant};
-use crate::models::{HOME_CARDS, SessionGroup};
+use crate::models::{HOME_CARDS, OWNER, SessionGroup};
 
 /// Renders the home page of your application.
 #[component]
@@ -31,62 +34,112 @@ pub fn HomePage() -> impl IntoView {
         />
         <BusinessData/>
 
-        <div class="home-hero border border-(--border) rounded-[2rem] shadow-(--shadow) max-w-4xl mx-auto">
-            // The page's one `h1`, and the only heading on the site that may be
-            // just the name: it is the home page, and the name is what it is about.
-            <h1 class="home-hero-title">
-                "Bulle Créaline"
-                <span class="home-hero-suffix">"(E.I)"</span>
-            </h1>
-            // Taglines, not sections. They were `h3` under an `h2`, which made the
-            // page look like it had three levels of structure and no subject.
-            <p>"Ma source de créativité"</p>
-            <p>"Ateliers créatifs bien-être"</p>
-        </div>
-
-        // Nothing on this page used to say where the workshops are held. A visitor
-        // could tell from the booking form, three clicks in; a search engine could
-        // not tell at all.
-        <p class="mx-auto mt-8 max-w-3xl text-base leading-7 text-center text-muted-foreground">
-            "Bulle Créaline est un atelier créatif installé à Feurs, dans la Loire. J'y anime
-             des ateliers parents-enfants, des après-midis et apéros créatifs entre adultes et
-             des accompagnements individuels, et je me déplace en institution ou hors les murs.
-             Chaque séance est un temps pour soi : on crée, on souffle, et on repart avec
-             quelque chose fait de ses mains."
-        </p>
-
-        // A `Transition` rather than a `Suspense` so that asking for more leaves the
-        // cards already on screen where they are: the fallback below is for the
-        // first load only, and a refetch must not blank the grid under the button
-        // that was just clicked.
-        <Transition fallback=|| {
-            view! {
-                <p class="mx-auto mt-12 max-w-6xl text-sm text-muted-foreground">
-                    "Chargement des prochaines séances…"
+        // Two columns from `lg` up: who and where on the left, kept in view while
+        // the dates on the right scroll past; stacked below that, the words first.
+        <div class="grid gap-10 items-start py-6 mx-auto max-w-6xl lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+            <div class="flex flex-col gap-5 lg:sticky lg:top-6">
+                <p class="text-sm font-bold tracking-widest uppercase text-secondary">
+                    "Ateliers créatifs bien-être"
                 </p>
-            }
-        }>
-            {move || Suspend::new(async move {
-                // A visitor came for the workshops, not for a database error: when
-                // the sessions cannot be read the page simply stops after the hero
-                // rather than explaining itself. The failure is already logged
-                // server-side.
-                sessions
-                    .await
-                    .ok()
-                    .filter(|(_, page)| !page.groups.is_empty())
-                    .map(|(answered, page)| {
-                        view! {
+                // The page's one `h1`, and the only heading on the site that may be
+                // just the name: it is the home page, and the name is what it is
+                // about. Parisienne ships a single weight, so `font-normal`: a
+                // synthesised bold would smear its thin strokes.
+                <h1 class="text-6xl font-normal leading-tight md:text-7xl font-display text-heading">
+                    "Bulle Créaline"
+                </h1>
+                <p class="text-2xl font-bold md:text-3xl">"Créer, c'est se retrouver."</p>
+                // Says where the workshops are held, which nothing on this page used
+                // to: a search engine could not tell at all.
+                <a
+                    href=OWNER.map_url
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    class="inline-flex gap-2 items-center self-start font-semibold text-secondary hover:underline"
+                >
+                    <MapPin class="w-4 h-4 shrink-0"/>
+                    "À Feurs, dans la Loire"
+                    <span class="sr-only">" (nouvel onglet)"</span>
+                </a>
+                <p class="max-w-md text-lg leading-8 text-muted-foreground">
+                    "On crée, on souffle, et on repart avec quelque chose fait de ses mains."
+                </p>
+                <div class="flex flex-wrap gap-4 mt-2">
+                    <Button size=ButtonSize::Pill href="/moi-et-mon-atelier/catalogue">
+                        "Trouver votre atelier"
+                    </Button>
+                    <Button variant=ButtonVariant::Secondary size=ButtonSize::Pill href="/contact">
+                        "Me contacter"
+                    </Button>
+                </div>
+            </div>
+
+            // A `Transition` rather than a `Suspense` so that asking for more leaves
+            // the cards already on screen where they are: the fallback below is for
+            // the first load only, and a refetch must not blank the grid under the
+            // button that was just clicked.
+            <Transition fallback=|| {
+                view! {
+                    <p class="text-sm text-muted-foreground">"Chargement des prochaines séances…"</p>
+                }
+            }>
+                {move || Suspend::new(async move {
+                    // A failure reads as "nothing scheduled": a visitor came for the
+                    // workshops, not for a database error, which is logged
+                    // server-side already.
+                    match sessions.await.ok().filter(|(_, page)| !page.groups.is_empty()) {
+                        Some((answered, page)) => Either::Left(view! {
                             <UpcomingSessions
                                 groups=page.groups
                                 more=page.more
                                 waiting=Signal::derive(move || shown.get() > answered)
                                 shown=shown
                             />
-                        }
-                    })
-            })}
-        </Transition>
+                        }),
+                        None => Either::Right(view! { <NothingScheduled/> }),
+                    }
+                })}
+            </Transition>
+        </div>
+
+        <section class="mx-auto mt-16 max-w-6xl">
+            <h2 class="text-2xl font-bold lg:text-3xl text-heading">"Venir à l'atelier"</h2>
+            <span class="block mt-3 w-10 h-1 rounded-full bg-heading-soft"></span>
+
+            // The same block the workshop pages and the booking form show, so the
+            // address cannot end up saying two different things.
+            <div class="mt-6">
+                <StudioPlace/>
+            </div>
+            <p class="mt-4 text-muted-foreground">
+                <a href=OWNER.phone_link() class="underline underline-offset-4 hover:text-heading">
+                    {OWNER.phone}
+                </a>
+                " · "
+                <a href=OWNER.email_link() class="underline underline-offset-4 hover:text-heading">
+                    {OWNER.email}
+                </a>
+            </p>
+        </section>
+    }
+}
+
+/// Stands in for the dates when none are on offer, so the right-hand column is
+/// not left blank beside the hero.
+#[component]
+fn NothingScheduled() -> impl IntoView {
+    view! {
+        <section>
+            <h2 class="text-2xl font-bold lg:text-3xl text-heading">"Prochaines séances"</h2>
+            <span class="block mt-3 w-10 h-1 rounded-full bg-heading-soft"></span>
+            <p class="mt-6 leading-7 text-muted-foreground">
+                "Pas de séance programmée pour le moment. "
+                <a href="/contact" class="underline underline-offset-4 text-primary">
+                    "Écrivez-moi"
+                </a>
+                " pour connaître les prochaines dates."
+            </p>
+        </section>
     }
 }
 
@@ -134,15 +187,14 @@ fn UpcomingSessions(
     });
 
     view! {
-        <section class="mx-auto mt-12 max-w-6xl">
+        <section>
             <div>
                 <h2 class="text-2xl font-bold lg:text-3xl text-heading">"Prochaines séances"</h2>
                 <span class="block mt-3 w-10 h-1 rounded-full bg-heading-soft"></span>
             </div>
 
-            // Three across from `lg` rather than `xl`: on a laptop that keeps each
-            // card narrow instead of stretching two of them across the full width.
-            <div class="grid gap-5 mt-6 sm:grid-cols-2 lg:grid-cols-3">{cards}</div>
+            // Two across at most: the grid shares the width with the hero beside it.
+            <div class="grid gap-5 mt-6 sm:grid-cols-2">{cards}</div>
 
             {load_more}
         </section>
@@ -167,9 +219,9 @@ mod tests {
 
     /// The hero on its own, resources and all.
     ///
-    /// With no storage configured the resource resolves to an error and the
-    /// `Transition` renders nothing, which is all this needs: the hero and the
-    /// paragraph under it are synchronous, and they are what is being asserted.
+    /// With no storage configured the resource resolves to an error, which is all
+    /// this needs: the hero and the address are synchronous, and they are what is
+    /// being asserted.
     fn hero_html() -> String {
         use leptos_router::components::Router;
         use leptos_router::location::RequestUrl;
@@ -391,5 +443,26 @@ mod tests {
             2,
             "\"voir +\" should belong to the two cards alone: {html}"
         );
+    }
+
+    /// The page ends on how to get there: the address, linked to the map, and the
+    /// two ways to get in touch.
+    #[test]
+    fn the_home_page_says_how_to_come_and_reach_the_studio() {
+        let html = hero_html();
+
+        assert!(html.contains("Venir à l&#x27;atelier") || html.contains("Venir à l'atelier"), "{html}");
+        assert!(html.contains(OWNER.address), "no address: {html}");
+        assert!(html.contains(&OWNER.phone_link()), "no phone link: {html}");
+        assert!(html.contains(&OWNER.email_link()), "no email link: {html}");
+    }
+
+    /// The two calls to action lead somewhere that exists.
+    #[test]
+    fn the_hero_leads_to_the_catalogue_and_the_contact_page() {
+        let html = hero_html();
+
+        assert!(html.contains(r#"href="/moi-et-mon-atelier/catalogue""#), "{html}");
+        assert!(html.contains(r#"href="/contact""#), "{html}");
     }
 }

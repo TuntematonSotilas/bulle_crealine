@@ -6,11 +6,13 @@
 
 pub mod booking;
 pub mod catalogue;
+pub mod newsletter;
 pub mod service;
 pub mod service_pdf;
 pub mod service_photo;
 pub mod session;
 pub mod studio;
+pub mod studio_photo;
 pub mod theme;
 
 pub use booking::{
@@ -18,6 +20,7 @@ pub use booking::{
     is_french_phone, phone_key,
 };
 pub use catalogue::{PhotoView, ServicePictures};
+pub use newsletter::{NewsletterDraft, NewsletterMonth};
 pub use service::{
     SERVICE_ICONS, ServiceView, icon_label, is_valid_slug,
     section_prefix, section_title, slugify,
@@ -30,4 +33,5 @@ pub use session::{
     group_by_theme,
 };
 pub use studio::{ALIAS_HOSTS, APP_HOST, DATA_HOST, Host, OWNER, SITE_ORIGIN, Studio, site_url};
+pub use studio_photo::{MAX_CAPTION_CHARS, MAX_STUDIO_PHOTOS, StudioPhotoView, clean_caption};
 pub use theme::{AffectedSession, MAX_PHOTO_BYTES, MAX_PHOTO_LABEL, ThemeView};

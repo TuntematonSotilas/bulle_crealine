@@ -73,6 +73,34 @@ pub fn AdminPage() -> impl IntoView {
 
                 <Card>
                     <CardHeader>
+                        <CardTitle>"Newsletter"</CardTitle>
+                        <CardDescription>
+                            "Préparer la newsletter du mois : les séances et les adresses de ceux qui l'ont acceptée."
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <a href="/admin/newsletter" class="text-sm underline underline-offset-4">
+                            "Générer la newsletter"
+                        </a>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>"Mon atelier"</CardTitle>
+                        <CardDescription>
+                            "Ajouter les photos de l'atelier, avec leur légende et leur ordre d'affichage."
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <a href="/admin/mon-atelier" class="text-sm underline underline-offset-4">
+                            "Gérer les photos de l'atelier"
+                        </a>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
                         <CardTitle>"QR code"</CardTitle>
                         <CardDescription>
                             "Générer un QR code à partir d'une adresse ou d'un texte, pour un flyer ou une affiche."
